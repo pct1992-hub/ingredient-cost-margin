@@ -1,0 +1,356 @@
+---
+title: "Cocoa Doubled. When Did It Hit the Margin?"
+subtitle: "Forecasting Ingredient Costs and Gross Margin, with Hershey as the Test Case"
+author: "Peter Thompson"
+date: "2026-12-30"
+date-format: "MMMM D, YYYY"
+lang: en
+execute:
+  echo: false
+  warning: false
+  message: false
+knitr:
+  opts_chunk:
+    dev: ragg_png
+    dpi: 220
+    fig.width: 7
+format:
+  html:
+    embed-resources: true
+    toc: true
+    toc-title: "Contents"
+    toc-depth: 2
+    theme: cosmo
+    css: report.css
+    published-title: "Date"
+    link-external-newwindow: true
+    fig-responsive: true
+    format-links: false
+  typst:
+    papersize: us-letter
+    margin:
+      x: 0.9in
+      y: 0.8in
+    mainfont: "Segoe UI"
+    fontsize: 9.5pt
+    include-in-header: header.typ
+---
+
+```{r}
+#| label: setup
+source("charts.R")
+app <- "https://01a2c71b-1f55-abdd-767d-2c3ecf01415b.share.connect.posit.cloud/"
+repo <- "https://github.com/pct1992-hub/ingredient-cost-margin"
+table_of <- function(x, align = NULL) knitr::kable(x, format = "pipe", align = align, row.names = FALSE)
+
+# Yearly margin, weighted by sales, as Hershey reports it
+yearly <- margin |> group_by(year) |> summarise(quarters = n(), revenue = sum(revenue), gp = sum(gross_profit), loss = sum(hedge_loss)) |>
+  mutate(reported = 100 * gp / revenue, adjusted = 100 * (gp + loss) / revenue)
+Y <- \(y, col) yearly[[col]][yearly$year == as.character(y)]
+cocoa <- prices |> filter(ingredient == "Cocoa") |> mutate(year = substr(month, 1, 4), quarter = paste0(year, " Q", (as.integer(substr(month, 6, 7)) + 2) %/% 3))
+cocoa_year <- \(y) mean(cocoa$value[cocoa$year == as.character(y)])
+cocoa_quarter <- \(q) mean(cocoa$value[cocoa$quarter == q])
+cocoa_now <- tail(cocoa$value, 1)
+stopifnot(tail(cocoa$month, 1) == "2026-11-01")
+low_q <- margin[which.min(replace(margin$adjusted_margin, margin$quarter < "2016", 1)), ]
+cq <- cocoa |> group_by(quarter) |> summarise(v = mean(value)); peak_q <- cq$quarter[which.max(cq$v)]
+stopifnot(low_q$quarter == "2025 Q3", peak_q == "2025 Q1")          # "two quarters after the peak"
+
+# Forecast, read from the published file
+fc <- \(p, col, item = "Adjusted Gross Margin (%)") published[[col]][published$period == p & published$item == item]
+F27 <- fc("2027 Average", "estimate"); L27 <- fc("2027 Average", "lower"); U27 <- fc("2027 Average", "upper")
+simple27 <- published$estimate[grepl("Same as", published$item)]
+ing <- published |> filter(grepl("today = 100", item)) |> mutate(key = sub(" \\(.*", "", item))
+ingr <- \(k, col) ing[[col]][ing$key == k]
+cocoa_lo <- cocoa_now * ingr("cocoa", "lower") / 100; cocoa_hi <- cocoa_now * ingr("cocoa", "upper") / 100
+
+# Delay and share passed through
+g_best <- lag |> filter(measure == "Margin, All Quarters", type == "Four-Quarter Average") |> slice_max(r2)
+u_best <- lag |> filter(grepl("Unit Cost", measure), type == "Four-Quarter Average") |> slice_max(r2)
+singles <- lag |> filter(measure == "Margin, All Quarters", type == "Single Quarter")
+before <- lag |> filter(measure == "Margin, Before 2024")
+odd_best <- lag |> filter(measure == "Margin, Without Unusual Quarters", type == "Four-Quarter Average") |> slice_max(r2)
+sens_best <- sens |> filter(measure == "margin_change") |> group_by(cocoa) |> slice_max(r2) |> ungroup()
+stopifnot(g_best$delay == "1 to 4", u_best$delay == "3 to 6", all(sens_best$delay == "1 to 4"), odd_best$delay == "1 to 4")
+pass <- 10 * u_best$slope; pass_lo <- 10 * u_best$slope_lo; pass_hi <- 10 * u_best$slope_hi
+
+# Past tests
+ho <- holdout |> filter(!grepl("Average", period), !is.na(actual))
+miss_model <- mean(abs(ho$estimate - ho$actual)); miss_simple <- mean(abs(ho$naive - ho$actual)); inside <- sum(ho$actual >= ho$lower & ho$actual <= ho$upper)
+H <- \(s, p, col) holdout[[col]][holdout$start == s & holdout$period == p]
+nine <- ho |> filter(start == "End of 2025", grepl("2026", period))
+draft <- rd("margin_forecast_draft.csv") |> filter(period == "2027 Average")
+wider <- (F27 - L27) / (draft$estimate - draft$lower)
+
+# Prices
+bt <- backtest |> filter(item != "coffee", !is.na(actual), !is.na(forecast)) |> mutate(miss = 100 * abs(forecast / actual - 1)) |>
+  group_by(method, months_ahead) |> summarise(miss = mean(miss), .groups = "drop") |> pivot_wider(names_from = months_ahead, values_from = miss) |> arrange(`12`)
+starts <- length(unique(backtest$forecast_date[!is.na(backtest$actual)]))
+cover <- \(h, k = names(labels)) 100 * mean(ranges$hit[ranges$h == h & ranges$item %in% k])
+stopifnot(!ranges$hit[ranges$origin == "2023-12-01" & ranges$item == "cocoa" & ranges$h == 12])
+total <- basket |> group_by(month) |> summarise(index = sum(contribution)); index_now <- tail(total$index, 1); index_change <- 100 * (index_now / total$index[total$month == "2025-11-01"] - 1)
+K <- \(y, col) contrib[[col]][contrib$year == y]
+HG <- \(c, col) hedging[[col]][hedging$covered == c]
+PV <- \(q, col) price_volume[[col]][price_volume$quarter == q]
+```
+
+```{=typst}
+#set par(justify: false)
+#set text(hyphenate: false)
+```
+
+::: {.callout-note icon=false title="Try It with Your Own Product"}
+The free [Ingredient Margin Planner](`r app`) lets you change a product's price, cost, ingredient shares, hedging, and price increases, and see the effect on its gross margin. No sign-in is needed. If nobody has used it for a while, it may need a moment to start.
+:::
+
+This is an independent analysis of public filings. Hershey did not review it or take part in it. It is not investment advice.
+
+## The Short Answer
+
+**Cocoa's price jump reached Hershey's margin in line with a delay of about one to four quarters, and paper gains on hedges hid the start of it.** The average cocoa price rose `r pct(100 * (cocoa_year(2024) / cocoa_year(2023) - 1), 0)` in 2024. Hershey's reported gross margin went *up* that year, from `r pct(Y(2023, "reported"))` to `r pct(Y(2024, "reported"))`. Without paper gains and losses on hedges, it fell to `r pct(Y(2024, "adjusted"))`, then to `r pct(Y(2025, "adjusted"))` in 2025.
+
+**When an ingredient price jumps, when does it reach margin, and how much gets through?** Margin moved in line with a delay of about one to four quarters. With price increases removed, a 10% rise in the cost basket went with a rise of about `r pct(pass)` in cost per unit, with a range of `r span(pass_lo, pass_hi)`.
+
+**What range of costs should next year's budget plan for?** Cocoa is the one that matters. Its 2027 average could run from about $`r num(round(cocoa_lo, 1), 2)` to $`r num(round(cocoa_hi, 1), 2)` per kilogram, against `r usd(cocoa_now)` in November 2026.
+
+**What does that mean for margin?** The forecast for 2027 is about `r pct(F27)`, with a range of `r span(L27, U27)`. The last four quarters averaged `r pct(simple27)`.
+
+**What can hedging and price increases undo?** Covering all of next year's cocoa removes most of the ingredient price risk, but gives up about `r num(HG(0, "if_cocoa_falls") - HG(100, "if_cocoa_falls"))` points of margin if cocoa falls sharply. A 10% rise in the cost basket needs a price increase of about `r pct(price_cases$price_to_hold_margin[1])` to hold the margin.
+
+**How far to trust this:** in past tests the margin model missed by `r num(miss_model)` points on average, and simply repeating the last four quarters missed by `r num(miss_simple)`. That is close to a tie, so plan with the range and not the single number. The ranges in this report aim to hold 80% of the time.
+
+**Main limits:** this is one company and `r nrow(margin)` quarters, and the result rests mostly on one cocoa jump, so it may not carry over. Hershey's recipe, contracts, and hedges aren't public, so the cost basket is an estimate. Commodity prices are close to unpredictable, and benchmark prices differ from what companies pay. The app's products are examples.
+
+```{r}
+#| label: fig-story
+#| fig-height: 4.2
+#| fig-cap: "Margin without paper hedge gains and losses reached its low two quarters after the quarterly cocoa price peaked. That is one episode, not proof of a fixed delay. The margin axis starts at 28%."
+#| fig-alt: "Two charts from 2019 to 2026. Cocoa rises from about 2 dollars per kilogram to a peak of 10.75 dollars in January 2025, then falls to about 5 dollars. Hershey's reported margin swings widely in 2024, while margin without paper hedge gains and losses slides to a low of 31.8% in the third quarter of 2025 and then recovers to 42.7%."
+chart_story()
+```
+
+## Try Your Own Product
+
+Hershey is only the test case. The [Ingredient Margin Planner](`r app`) runs the same math on a chocolate bar, a bottled coffee drink, or a product you enter yourself. The starting numbers are examples, not real products.
+
+![The app shows margin by month, what moves it, the price increase needed to hit a target, and the chance of missing that target.](app_screenshot.png){#fig-app fig-alt="Screenshot of the Ingredient Margin Planner with the example chocolate bar. Margin falls from 40.0% today to about 37.2% over the next 12 months." width="72%"}
+
+A [Power BI dashboard](`r repo`/tree/main/dashboard) tracks costs, margin, and how the forecast compares with actual results.
+
+## Paper Hedge Gains Hid the Drop
+
+A hedge locks in a price before the cocoa is needed. When cocoa rises, those contracts gain value on paper right away, and Hershey's reported gross profit includes that gain before the cocoa is used. The [earnings releases](https://www.sec.gov/Archives/edgar/data/0000047111/000162828026068046/exhibit991_2026xq3.htm) show the amount, so it can be taken out. This report calls the result adjusted margin.
+
+```{r}
+#| label: tbl-margin
+#| tbl-colwidths: [27,21,17,19,16]
+#| tbl-cap: "Paper Gains Lifted 2024 and Paper Losses Cut 2025"
+ytd <- mean(cocoa$value[cocoa$month >= "2026-01-01" & cocoa$month <= "2026-09-01"])
+data.frame(Period = c("2023", "2024", "2025", "First Nine Months of 2026"), Cocoa = usd(c(cocoa_year(2023), cocoa_year(2024), cocoa_year(2025), ytd)), Reported = pct(yearly$reported[yearly$year >= "2023"]),
+           Paper = signed(-yearly$loss[yearly$year >= "2023"]), Adjusted = pct(yearly$adjusted[yearly$year >= "2023"])) |>
+  setNames(c("Period", "Average Cocoa Price per Kilogram", "Reported Margin", "Paper Gain or Loss ($M)", "Adjusted Margin")) |> table_of("lrrrr")
+```
+
+Paper gains added `r num(Y(2024, "reported") - Y(2024, "adjusted"))` points to the 2024 margin, and paper losses took `r num(Y(2025, "adjusted") - Y(2025, "reported"))` points off 2025. A budget that started from the reported 2024 margin would have started too high.
+
+Adjusted margin still includes the real results of hedges on cocoa already used. It shows margin after hedging, not what margin would have been without it.
+
+## Cocoa Drove the Cost Swings
+
+Hershey names its main materials but not how much it spends on each. This report tracks an example basket of six costs: cocoa, US sugar, dairy, corn sweetener, packaging, and freight. **The weights are examples. They are not Hershey's recipe or costs.**
+
+```{r}
+#| label: fig-contributions
+#| fig-height: 3.1
+#| fig-cap: "Percentage points added to the yearly change in the cost basket. 2026 covers January through November."
+#| fig-alt: "Bar chart by year from 2019 to 2026. Cocoa added 51.7 points in 2024 and took away 24.3 points in 2026. The other five costs together added at most 8.8 points, in 2022."
+chart_contributions()
+```
+
+Cocoa alone added `r num(K(2024, "cocoa"), 0)` points to the basket in 2024 and took `r num(-K(2026, "cocoa"), 0)` points off it in 2026. The other five costs mattered most in 2021 and 2022.
+
+## The Delay Is About One to Four Quarters
+
+The test compares each quarter's change in margin from a year earlier with the change in the basket up to eight quarters before. The basket's average change from one to four quarters earlier fits best and explains about `r pct(100 * g_best$r2, 0)` of the yearly changes in margin. Most of the movement comes from other things.
+
+```{r}
+#| label: fig-delay
+#| fig-height: 2.8
+#| fig-cap: "Each bar averages the basket's change over four quarters. Blue marks the best fit. Cost per unit uses only the quarters for which Hershey's price and volume figures were collected, starting in the third quarter of 2022."
+#| fig-alt: "Two bar charts. For gross margin, the change in cost one to four quarters earlier explains the most, 37%. For cost per unit with price increases removed, three to six quarters earlier explains the most, 53%, based on 17 quarters."
+chart_delay()
+```
+
+Price increases can make the delay in margin look shorter than the delay in cost. With Hershey's own price increases removed, cost per unit moved about three to six quarters after the basket. That fits Hershey's statement that it covers its needs "generally for 3 to 24 months" ([2025 annual report](https://www.sec.gov/Archives/edgar/data/47111/000162828026008586/hsy-20251231.htm)).
+
+Three things to know about this estimate:
+
+- **It rests mostly on one event.** Before 2024, no delay explained more than `r pct(100 * max(before$r2), 0)` of the yearly change in margin.
+- **It doesn't depend on the cocoa weight.** Weights from 20% to 50% gave the same best delay and explained `r pct(100 * min(sens_best$r2), 0)` to `r pct(100 * max(sens_best$r2), 0)`.
+- **It holds without the unusual quarters.** A computer system change moved sales between quarters in early 2024. Leaving out the first two quarters of 2024 and of 2025 gives the same best delay, though it explains less (`r pct(100 * odd_best$r2, 0)`).
+
+## Would the Model Have Warned Us?
+
+**Partly.** It warned about the 2025 drop but missed the 2026 recovery. Each test used only the prices and margins from before its start date.
+
+```{r}
+#| label: fig-tests
+#| fig-height: 3
+#| fig-cap: "The ranges shown are the first version. They held in only 7 of 14 quarters, so the current forecast uses a wider one. The axis starts at 28%."
+#| fig-alt: "Three small charts comparing past forecasts with actual adjusted margin. The forecast made at the end of 2024 follows the drop in 2025, though not all the way down. The forecast made at the end of 2025 falls while actual margin rises."
+stopifnot(inside == 7, nrow(ho) == 14)
+chart_tests()
+```
+
+```{r}
+#| label: tbl-tests
+#| tbl-colwidths: [18,30,14,24,14]
+#| tbl-cap: "Past Forecasts of Adjusted Gross Margin Against What Happened"
+data.frame(a = c("End of 2023", "End of 2024", "End of 2025"), b = c("2024 Average", "2025 Average", "First Three Quarters of 2026"),
+           c = pct(c(H("End of 2023", "2024 Average", "estimate"), H("End of 2024", "2025 Average", "estimate"), mean(nine$estimate))),
+           d = pct(c(H("End of 2023", "2024 Average", "naive"), H("End of 2024", "2025 Average", "naive"), mean(nine$naive))),
+           e = pct(c(H("End of 2023", "2024 Average", "actual"), H("End of 2024", "2025 Average", "actual"), mean(nine$actual)))) |>
+  setNames(c("Forecast Made", "Period Tested", "Model", "Same as Last Four Quarters", "Actual")) |> table_of("llrrr")
+```
+
+The model earned its place in 2025, when the simple rule missed the year by `r num(H("End of 2024", "2025 Average", "naive") - H("End of 2024", "2025 Average", "actual"))` points. It failed in 2026 for two likely reasons. It can't see Hershey's price increases, which added about 10 to 12 points to sales growth in the first three quarters. It also compares each quarter with the same quarter a year earlier, and 2025 was unusually weak.
+
+## What Ingredient Costs Could Do in 2027
+
+**The best forecast is no change.** Over `r starts` past start dates, no other method reliably beat "the future price equals today's price." The range matters more than the number.
+
+```{r}
+#| label: tbl-methods
+#| tbl-cap: "Average Miss in Past Price Tests, by Months Ahead"
+bt |> transmute(Method = method, `3 Months` = pct(`3`), `6 Months` = pct(`6`), `12 Months` = pct(`12`)) |> table_of("lrrr")
+```
+
+```{r}
+#| label: tbl-ranges
+#| tbl-colwidths: [24,16,16,44]
+#| tbl-cap: "2027 Average Price Compared with November 2026"
+data.frame(Cost = labels, Low = signed(vapply(names(labels), \(k) ingr(k, "lower"), 0) - 100, 0), High = signed(vapply(names(labels), \(k) ingr(k, "upper"), 0) - 100, 0), Held = pct(vapply(names(labels), \(k) cover(12, k), 0), 0)) |>
+  mutate(Low = paste0(Low, "%"), High = paste0(High, "%")) |> setNames(c("Cost", "Low End", "High End", "How Often a 12-Month Range Held in the Past")) |> table_of("lrrr")
+```
+
+These ranges aim to hold 80% of the time. At 12 months they held `r pct(cover(12), 0)` of the time across the six costs, and less often for packaging and freight. The range built at the end of 2023 did not include cocoa's jump in 2024, so an extreme year can still fall outside.
+
+For comparison, the World Bank's October 2026 forecast puts cocoa at $5.40 per kilogram in 2027, close to November's price. Its April forecast for the same year was $4.20.
+
+## The Forecast: About 42% in 2027, with More Room to Fall than to Rise
+
+```{r}
+#| label: fig-forecast
+#| fig-height: 3.2
+#| fig-cap: "Adjusted gross margin. The shaded range aims to hold 80% of the time. The axis starts at 30%."
+#| fig-alt: "Line chart of adjusted gross margin from 2019 to the third quarter of 2026, then a forecast that peaks at 43.3% in the first quarter of 2027 and eases to 41.0% by the fourth quarter. The range reaches as low as 31.9% and as high as 46.5%."
+chart_forecast()
+```
+
+```{r}
+#| label: tbl-forecast
+#| tbl-cap: "Adjusted Gross Margin Forecast Dated December 30, 2026"
+published |> filter(item == "Adjusted Gross Margin (%)") |> transmute(Period = period, Estimate = pct(estimate), `Low End` = pct(lower), `High End` = pct(upper)) |> table_of("lrrr")
+```
+
+The forecast peaks early in 2027 and then eases. In the model, cheaper cocoa in the first quarter of 2026, at `r usd(cocoa_quarter("2026 Q1"))` per kilogram, helps early 2027. The rebound to `r usd(cocoa_quarter("2026 Q3"))` by the third quarter weighs on the end of the year.
+
+Two disclosures matter here. The range was made about `r num(wider)` times wider after seeing that the first version held only half the time. And the 2027 average is a plain average of four quarters, so it can differ slightly from Hershey's full-year margin.
+
+The forecast was [published on GitHub](`r repo`/tree/main/forecasts/2026-12-30) before Hershey reported its fourth quarter. It is never edited, and it will be scored as results come out.
+
+## What Can Be Done About It
+
+### Which Cost Matters Most
+
+```{r}
+#| label: fig-risk
+#| fig-height: 2.7
+#| fig-cap: "Change in gross margin if each cost averages the high or low end of its 2027 range while the others stay put. No hedging, price increase, or delay."
+#| fig-alt: "Bar chart. A high cocoa price takes 8.0 points off margin and a low one adds 3.6 points. No other cost moves margin by more than 0.3 points."
+chart_risk()
+```
+
+### Price Increases
+
+The cases below start from the `r pct(simple27)` average margin of the last four quarters. The full cost arrives at once, with no hedging.
+
+```{r}
+#| label: tbl-prices
+#| tbl-colwidths: [34,16,16,17,17]
+#| tbl-cap: "Price Increase Needed When Costs Rise"
+price_cases |> transmute(Case = ifelse(grepl("^Basket", case), case, paste0(case, " (Basket Up ", num(basket_change, 0), "%)")), a = pct(margin_no_action), b = pct(price_to_hold_margin), c = pct(price_to_hold_dollars), d = pct(volume_can_lose)) |>
+  setNames(c("Case", "Margin with No Action", "Increase to Hold Margin", "Increase to Hold Profit per Unit", "Volume Loss That Cancels the Benefit")) |> table_of("lrrrr")
+```
+
+Holding the margin percentage takes a bigger price increase than holding profit dollars. The last column is the share of volume a company could lose before the margin-holding increase leaves it with less gross profit than doing nothing. Hershey's own price increases came with lost volume: in the third quarter of 2026, price added about `r num(PV("2026 Q3", "price"), 0)` points to sales growth, and volume and mix took away about `r num(-PV("2026 Q3", "volume_mix"), 0)`.
+
+### Hedging
+
+```{r}
+#| label: fig-hedging
+#| fig-height: 2
+#| fig-cap: "The bar is the 80% range from ingredient prices and the dot is the middle case. Leaves out the cost of hedging, the delay, and any price increase."
+#| fig-alt: "Range chart. With no cocoa covered, margin runs from 32.6% to 44.5%. With half covered, 36.6% to 42.7%. With all covered, 40.3% to 41.1%."
+chart_hedging()
+```
+
+Hedging narrows the range. It doesn't raise the middle, and it isn't always cheaper. If cocoa jumps, covering all of it keeps margin near `r pct(HG(100, "if_cocoa_jumps"))` instead of `r pct(HG(0, "if_cocoa_jumps"))`. If cocoa falls sharply, the same cover leaves margin at `r pct(HG(100, "if_cocoa_falls"))` instead of `r pct(HG(0, "if_cocoa_falls"))`. Those two cases average the highest and lowest fifth of cocoa outcomes. The share of cost that gets through comes from Hershey, which already hedges, so a company with no cover could feel more.
+
+### Recipe and Pack Size
+
+This report doesn't estimate what a recipe or pack size change would save, because Hershey's recipes aren't public. The [app](`r app`) lets you test one on your own product.
+
+## What to Build into the Budget
+
+1. **Start from adjusted margin.** A paper gain can reverse. Hershey's $`r num(-Y(2024, "loss"))` million gain in 2024 was followed by a $`r num(Y(2025, "loss"))` million loss in 2025.
+2. **Budget cocoa as a range.** Use a base case near today's `r usd(cocoa_now)`, then test about $`r num(round(cocoa_lo, 1), 2)` and $`r num(round(cocoa_hi, 1), 2)`.
+3. **Carry cost changes forward one to four quarters.** A price drop this quarter isn't a margin gain this quarter, and a calm quarter after a jump isn't the all-clear.
+4. **Agree on the price response early.** Each 10% rise in the basket needs a price increase of about `r pct(price_cases$price_to_hold_margin[1])`. The estimate runs from `r pct(pass_lo)` to `r pct(pass_hi)`.
+5. **Choose hedge cover by how much downside the budget can absorb,** and write down what it gives up if prices fall.
+
+```{r}
+#| label: tbl-watch
+#| tbl-colwidths: [24,29,47]
+#| tbl-cap: "What to Watch Each Month"
+q3 <- margin[margin$quarter == "2026 Q3", ]; stopifnot(q3$hedge_loss < 0)
+data.frame(a = c("Cocoa price", "Cost basket, change from a year earlier", "Price and volume growth", "Paper hedge gain or loss", "Adjusted margin"),
+  b = c(paste0(usd(cocoa_now), " per kilogram (November 2026)"), paste0(signed(index_change), "% (November 2026)"), paste0(signed(PV("2026 Q3", "price"), 0), " and ", signed(PV("2026 Q3", "volume_mix"), 0), " points (2026 Q3)"), paste0("+$", num(-q3$hedge_loss), " million (2026 Q3)"), paste0(pct(100 * q3$adjusted_margin), " (2026 Q3)")),
+  c = c("A 2027 average outside the planned range means the budget needs a new case", "In line with the delay, it could reach margin over the next one to four quarters", "Shows whether price increases are costing too much volume", "Separates real margin from paper changes", paste0("Compare 2026 Q4 with the forecast of ", pct(fc("2026 Q4", "estimate")), ", probably in February 2027"))) |>
+  setNames(c("Measure", "Latest", "Why It Matters")) |> table_of("lll")
+```
+
+## Limits
+
+- **One company and one big event.** There are only `r nrow(margin)` quarters, and the result rests mostly on the 2024 cocoa jump. It may not carry over to a company that hedges less or sells something else.
+- **The basket is an estimate.** Hershey's recipe, contracts, and hedges aren't public. Wheat, peanuts, almonds, and energy are left out.
+- **Moving together doesn't prove cause.** Price increases, sales mix, tariffs, and hedging also move margin.
+- **Benchmark prices aren't invoices.** What a company pays depends on its contracts, quality, freight, and timing.
+- **The model can't see the future.** It leaves out new price increases, tariffs, and hedges.
+- **Past tests use today's data.** Some figures were revised after they were first published.
+- **The business changed.** North American salty snacks grew from 9.8% of Hershey's sales in 2023 to 10.9% in 2025, and the basket doesn't adjust for that.
+- **Inventory accounting blurs the delay.** About 72% of Hershey's inventory uses last-in, first-out accounting, which moves recent costs into results sooner.
+
+## Method and Data
+
+**Cost basket.** Each cost is compared with its 2022 average and combined with fixed example weights: cocoa 35%, US sugar 17%, dairy 15%, corn sweetener 5%, packaging 18%, and freight 10%.
+
+**Adjusted margin.** Gross profit plus the paper hedge loss, divided by revenue. A paper gain is subtracted. Paper gains and losses first appear in the third quarter of 2015, and that quarter's amount was inferred from Hershey's later restated figures.
+
+**Delay.** Changes from a year earlier in the basket and in margin, over `r g_best$quarters` quarters. The ranges come from redrawing blocks of four quarters 2,000 times.
+
+**Prices.** No change, ARIMA, trend smoothing, and a random forest, tested every three months from December 2013. The ranges come from 10,000 simulated paths that keep the costs linked and match recent volatility.
+
+**Margin forecast.** The best delay, applied to those price paths. Past tests chose the delay from past data only. That gave zero to three quarters for the first two tests and one to four for the third.
+
+**Data cleaning.** The latest filing is used for each quarter. Where a fourth quarter isn't filed on its own, it is the full year minus the first three quarters.
+
+**Not tested yet.** The World Bank's own past price forecasts.
+
+All code, the cleaned tables behind the dashboard, and the dated forecast are on [GitHub](`r repo`).
+
+### Sources
+
+- [World Bank Commodity Price Data](https://www.worldbank.org/en/research/commodity-markets), monthly prices downloaded December 29, 2026, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and Commodity Markets Outlook, October 2026. Series were selected, averaged, and combined with other data.
+- US Bureau of Labor Statistics, Producer Price Index, retrieved December 30, 2026. Recent months can be revised. BLS.gov cannot vouch for the data or analyses derived from these data after retrieval from BLS.gov.
+- The Hershey Company's annual reports, quarterly reports, and earnings releases on SEC EDGAR, including the [2025 annual report](https://www.sec.gov/Archives/edgar/data/47111/000162828026008586/hsy-20251231.htm) and the [third-quarter 2026 report](https://www.sec.gov/Archives/edgar/data/47111/000162828026068136/hsy-20260927.htm).

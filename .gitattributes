@@ -1,0 +1,4 @@
+# Keep PDF files exactly as they are on every computer
+*.pdf binary
+# The report page is built from the .qmd file, so leave it out of the language count
+report/*.html linguist-documentation
