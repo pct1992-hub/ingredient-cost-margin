@@ -1,0 +1,8 @@
+# Private settings: the SEC contact details live in .Renviron and never go to GitHub
+.Renviron
+.Renviron.*
+.env
+.Rhistory
+.RData
+.Rproj.user/
+*.log
