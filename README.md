@@ -2,15 +2,15 @@
 
 **[Open the Ingredient Margin Planner](https://01a2c71b-1f55-abdd-767d-2c3ecf01415b.share.connect.posit.cloud/)** to build your own product, change the assumptions, and see the effect on gross margin. No sign-in is needed. If nobody has used it for a while, it may need a moment to start.
 
-**[Read the Report (PDF)](report/cost_and_margin_report.pdf)** for the findings, the 2027 forecast, and what to build into a budget.
+**[Read the Report](https://pct1992-hub.github.io/ingredient-cost-margin/report/cost_and_margin_report.html)** for the findings, the 2027 forecast, and what to build into a budget. Short on time? Read the **[One-Page Summary (PDF)](report/one_page_summary.pdf)**.
 
 By Peter Thompson. How long does an ingredient price jump take to reach gross margin, and what range of costs should a budget plan for? This project uses public price data and The Hershey Company's public filings as the test case.
 
-The report, the first forecast, the live app, and the Power BI dashboard are all ready to use. A one-page summary comes next.
+The report, the one-page summary, the first forecast, the live app, and the Power BI dashboard are all ready to use.
 
 ## The Report: Cocoa Doubled. When Did It Hit the Margin?
 
-Cocoa's price jump reached Hershey's margin in line with a delay of about one to four quarters, and paper gains on hedges hid the start of it. The [nine-page PDF](report/cost_and_margin_report.pdf) opens on GitHub. There is also a [web page version](report/cost_and_margin_report.html), saved as one file. GitHub doesn't show it as a page, so use the "Download raw file" button and open the saved file in your browser.
+Cocoa's price jump reached Hershey's margin in line with a delay of about one to four quarters, and paper gains on hedges hid the start of it. Read it as a [web page](https://pct1992-hub.github.io/ingredient-cost-margin/report/cost_and_margin_report.html) or a [nine-page PDF](report/cost_and_margin_report.pdf). The [one-page summary](report/one_page_summary.pdf) is written for a CFO: the cost range to budget for, the margin at risk, and the options.
 
 ## The Forecast
 
@@ -35,7 +35,7 @@ The original downloads are not stored here. The small cleaned tables behind the 
 5. `R/05b_parse_price_volume.R`, `R/08_price_backtest.R`, `R/10_lag_model.R`, `R/11_margin_forecast.R`, `R/12_decisions.R`, and `R/13_model_charts.R` run the models. `R/model_helpers.R` and `R/09_basket.R` hold shared pieces.
 6. `R/14_app_data.R` saves the prices and ranges the app needs.
 7. `R/15_dashboard_data.R` writes the small tables the dashboard reads. Push them to GitHub so that Refresh picks them up.
-8. `quarto render report/cost_and_margin_report.qmd` builds both versions of the report. It needs [Quarto](https://quarto.org/) and the Segoe UI font. The charts are in `report/charts.R`.
+8. `quarto render report/cost_and_margin_report.qmd` builds both versions of the report, and `quarto render report/one_page_summary.qmd` builds the summary. They need [Quarto](https://quarto.org/) and the Segoe UI font. The charts are in `report/charts.R`.
 9. `tests/test_load.R`, `tests/test_models.R`, and `tests/test_app.R` check the results.
 
 Each download goes into a dated folder under `data/raw/` and is never overwritten.
