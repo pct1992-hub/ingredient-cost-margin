@@ -2,11 +2,15 @@
 
 By Peter Thompson. How long does an ingredient price jump take to reach gross margin, and what range of costs should a budget plan for? This project uses public price data and The Hershey Company's public filings as the test case.
 
-Work in progress: the data is checked, the models are built, and the first forecast is published. The Shiny app, Power BI dashboard, and full report come next.
+Work in progress: the data is checked, the models are built, the first forecast is published, and the app is built. The Power BI dashboard and full report come next.
 
 ## The Forecast
 
 The [forecast dated December 30, 2026](forecasts/2026-12-30/README.md) covers the fourth quarter of 2026 and all of 2027. It is never edited after publishing, and it will be scored as Hershey reports results.
+
+## The App: Ingredient Margin Planner
+
+The Shiny app in `app/` lets you build your own product, change the assumptions, and see the effect on gross margin. The products in it are examples, not real products. It reads one saved file and never calls an outside source. To run it on your own computer, use `shiny::runApp("app")`.
 
 ## How to Rebuild the Data
 
@@ -17,7 +21,8 @@ The downloaded data is not stored here. Run these from the project folder, in or
 3. `R/03_download_sec.R`, `R/03b_download_sec_segments.R`, `R/03c_download_sec_releases.R`, and `R/03d_download_sec_reports.R` save Hershey's SEC filings. The SEC asks for a name and email. Put `SEC_CONTACT_NAME` and `SEC_CONTACT_EMAIL` in a file called `.Renviron`, which Git ignores.
 4. `R/04_clean_prices.R`, `R/05_parse_releases.R`, `R/06_build_margin.R`, and `R/07_price_and_margin_chart.R` build the tables and the figure.
 5. `R/05b_parse_price_volume.R`, `R/08_price_backtest.R`, `R/10_lag_model.R`, `R/11_margin_forecast.R`, `R/12_decisions.R`, and `R/13_model_charts.R` run the models. `R/model_helpers.R` and `R/09_basket.R` hold shared pieces.
-6. `tests/test_load.R` and `tests/test_models.R` check the results.
+6. `R/14_app_data.R` saves the prices and ranges the app needs.
+7. `tests/test_load.R`, `tests/test_models.R`, and `tests/test_app.R` check the results.
 
 Each download goes into a dated folder under `data/raw/` and is never overwritten.
 
