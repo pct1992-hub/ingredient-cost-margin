@@ -4,7 +4,7 @@
 
 By Peter Thompson. How long does an ingredient price jump take to reach gross margin, and what range of costs should a budget plan for? This project uses public price data and The Hershey Company's public filings as the test case.
 
-Work in progress: the data is checked, the models are built, the first forecast is published, and the app is live. The Power BI dashboard and full report come next.
+Work in progress: the data is checked, the models are built, the first forecast is published, the app is live, and the Power BI dashboard is ready to download. The full report comes next.
 
 ## The Forecast
 
@@ -14,9 +14,13 @@ The [forecast dated December 30, 2026](forecasts/2026-12-30/README.md) covers th
 
 The [live app](https://01a2c71b-1f55-abdd-767d-2c3ecf01415b.share.connect.posit.cloud/) lets you build your own product, change the assumptions, and see the effect on gross margin. The products in it are examples, not real products. It reads one saved file and never calls an outside source. Its code is in `app/`. To run it on your own computer, use `shiny::runApp("app")`.
 
+## The Dashboard: Cost and Margin Watch
+
+The [Power BI dashboard](dashboard/README.md) tracks costs, margin, and forecast against actual. [Download it](https://github.com/pct1992-hub/ingredient-cost-margin/raw/main/dashboard/cost_margin_watch.pbix) and open it in the free Power BI Desktop for Windows. The data is saved inside, so no script is needed. Without Power BI, you can see [pictures of all four pages](dashboard/README.md#the-pages).
+
 ## How to Rebuild the Data
 
-The downloaded data is not stored here. Run these from the project folder, in order:
+The original downloads are not stored here. The small cleaned tables behind the dashboard are in `dashboard/data/`. To rebuild everything, run these from the project folder, in order:
 
 1. `R/01_download_worldbank.R` saves the World Bank monthly prices and latest forecasts.
 2. `R/02_download_ppi.R` saves the producer price indexes from the US Bureau of Labor Statistics.
@@ -24,7 +28,8 @@ The downloaded data is not stored here. Run these from the project folder, in or
 4. `R/04_clean_prices.R`, `R/05_parse_releases.R`, `R/06_build_margin.R`, and `R/07_price_and_margin_chart.R` build the tables and the figure.
 5. `R/05b_parse_price_volume.R`, `R/08_price_backtest.R`, `R/10_lag_model.R`, `R/11_margin_forecast.R`, `R/12_decisions.R`, and `R/13_model_charts.R` run the models. `R/model_helpers.R` and `R/09_basket.R` hold shared pieces.
 6. `R/14_app_data.R` saves the prices and ranges the app needs.
-7. `tests/test_load.R`, `tests/test_models.R`, and `tests/test_app.R` check the results.
+7. `R/15_dashboard_data.R` writes the small tables the dashboard reads. Push them to GitHub so that Refresh picks them up.
+8. `tests/test_load.R`, `tests/test_models.R`, and `tests/test_app.R` check the results.
 
 Each download goes into a dated folder under `data/raw/` and is never overwritten.
 

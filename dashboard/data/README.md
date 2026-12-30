@@ -13,7 +13,7 @@ By Peter Thompson. These small tables feed the Power BI dashboard, Cost and Marg
 ## Sources and Reuse
 
 - **Cocoa and sugar prices:** World Bank Commodity Price Data (The Pink Sheet), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The World Bank lists the International Cocoa Organization as the source for cocoa. Changes made: two series were picked out, reshaped, and combined with other data. The World Bank did not review or approve this work.
-- **Dairy, corn sweetener, packaging, and freight price indexes:** U.S. Bureau of Labor Statistics, Producer Price Index. Recent months can be revised.
+- **Dairy, corn sweetener, packaging, and freight price indexes:** U.S. Bureau of Labor Statistics, Producer Price Index, accessed December 30, 2026. Recent months can be revised. BLS.gov cannot vouch for the data or analyses derived from these data after retrieval from BLS.gov.
 - **Revenue, gross profit, and hedge amounts:** The Hershey Company's filings and earnings releases on SEC EDGAR. Hershey did not review or take part in this work.
 
 The basket weights are examples. They are not Hershey's recipe or costs. This is not investment advice.
