@@ -1,8 +1,10 @@
 # Ingredient Cost and Margin Forecast
 
+**[Open the Ingredient Margin Planner](https://01a2c71b-1f55-abdd-767d-2c3ecf01415b.share.connect.posit.cloud/)** to build your own product, change the assumptions, and see the effect on gross margin. No sign-in is needed. If nobody has used it for a while, it may need a moment to start.
+
 By Peter Thompson. How long does an ingredient price jump take to reach gross margin, and what range of costs should a budget plan for? This project uses public price data and The Hershey Company's public filings as the test case.
 
-Work in progress: the data is checked, the models are built, the first forecast is published, and the app is built. The Power BI dashboard and full report come next.
+Work in progress: the data is checked, the models are built, the first forecast is published, and the app is live. The Power BI dashboard and full report come next.
 
 ## The Forecast
 
@@ -10,7 +12,7 @@ The [forecast dated December 30, 2026](forecasts/2026-12-30/README.md) covers th
 
 ## The App: Ingredient Margin Planner
 
-The Shiny app in `app/` lets you build your own product, change the assumptions, and see the effect on gross margin. The products in it are examples, not real products. It reads one saved file and never calls an outside source. To run it on your own computer, use `shiny::runApp("app")`.
+The [live app](https://01a2c71b-1f55-abdd-767d-2c3ecf01415b.share.connect.posit.cloud/) lets you build your own product, change the assumptions, and see the effect on gross margin. The products in it are examples, not real products. It reads one saved file and never calls an outside source. Its code is in `app/`. To run it on your own computer, use `shiny::runApp("app")`.
 
 ## How to Rebuild the Data
 
